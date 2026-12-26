@@ -1,0 +1,60 @@
+name: Verify NELLY-D1 USB in UEFI
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        type: string
+        required: true
+permissions:
+  actions: read
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - name: Install VM and inspection tools
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends qemu-system-x86 ovmf squashfs-tools imagemagick socat
+      - name: Get NELLY-D1
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.run_id }}
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ ]]
+          gh run download "$RUN" --repo "$GITHUB_REPOSITORY" -n NELLY-D1-amd64
+          sha256sum -c NELLY-D1-amd64.iso.sha256
+      - name: Check built files
+        run: |
+          mkdir iso proof
+          sudo mount -o loop,ro NELLY-D1-amd64.iso iso
+          grep -irInE 'kali|NELLY-D1' iso/boot/grub --include='*.cfg' --include='*.txt' >proof/menu.txt || true
+          f=iso/live/filesystem.squashfs
+          unsquashfs -cat "$f" etc/nelly-release | tee proof/release.txt
+          unsquashfs -cat "$f" etc/live/config.conf.d/kali.conf | tee proof/live.txt
+          unsquashfs -ll "$f" | grep -Ei '(kali|nelly|xfce4-desktop.xml|lightdm.*conf|plymouth/default)' >proof/files.txt || true
+          for init in $(find iso/install* -name initrd.gz); do
+            gzip -dc "$init" | cpio -t 2>/dev/null | grep -E 'graphics|banner|logo|finish-install.d/98nelly' >> proof/installer.txt || true
+          done
+          sudo umount iso
+      - name: Boot USB in virtual machine
+        run: |
+          if [ -e /dev/kvm ]; then sudo chown "$(id -u)" /dev/kvm; accel=kvm; else accel=tcg; fi
+          cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
+          qemu-system-x86_64 -accel "$accel" -m 4096 -smp 2 -display none -vga std -nic none \
+            -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd \
+            -drive if=pflash,format=raw,file=vars.fd -device qemu-xhci \
+            -drive if=none,format=raw,readonly=on,id=stick,file=NELLY-D1-amd64.iso -device usb-storage,drive=stick \
+            -monitor unix:/tmp/mon,server,nowait -daemonize
+          for t in 5 5 15 30 45 60 60; do
+            sleep "$t"
+            echo "screendump $PWD/frame.ppm" | socat -t 1 - UNIX-CONNECT:/tmp/mon >/dev/null
+            convert frame.ppm proof/boot-$(date +%s).png
+          done
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        if: always()
+        with:
+          name: NELLY-D1-proof
+          path: proof/
+          retention-days: 3
