@@ -10,6 +10,7 @@ permissions:
   contents: read
 jobs:
   test:
+    if: inputs.run_id != 'screens'
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -58,3 +59,13 @@ jobs:
           name: NELLY-D1-proof
           path: proof/
           retention-days: 3
+  review:
+    if: inputs.run_id == 'screens'
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 52004450484 --repo "$GITHUB_REPOSITORY" -n NELLY-D1-proof
+          cat menu.txt installer.txt
+          for i in boot*.png; do echo "FRAME $i"; base64 -w 3000 "$i" | sed 's/^/D1PIC /'; done
