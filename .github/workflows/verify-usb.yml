@@ -47,10 +47,14 @@ jobs:
             -drive if=pflash,format=raw,file=vars.fd -device qemu-xhci \
             -drive if=none,format=raw,readonly=on,id=stick,file=NELLY-D1-amd64.iso -device usb-storage,drive=stick \
             -monitor unix:/tmp/mon,server,nowait -daemonize
-          for t in 5 5 15 30 45 60 60; do
+          sleep 10
+          echo "sendkey ret" | socat -t 1 - UNIX-CONNECT:/tmp/mon >/dev/null
+          for t in 4 12 25 50 60; do
             sleep "$t"
             echo "screendump $PWD/frame.ppm" | socat -t 1 - UNIX-CONNECT:/tmp/mon >/dev/null
-            convert frame.ppm proof/boot-$(date +%s).png
+            convert frame.ppm -resize "1440x1080>" proof/boot-$t.png
+            echo "FRAME boot-$t.png"
+            base64 -w 3000 proof/boot-$t.png | sed "s/^/D1PIC /"
           done
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
         if: always()
