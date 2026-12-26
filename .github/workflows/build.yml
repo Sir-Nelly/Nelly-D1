@@ -1,4 +1,4 @@
-name: Build Nelly D1
+name: Build NELLY-D1
 on:
   workflow_dispatch:
     inputs:
@@ -19,10 +19,10 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
-      - name: Open the Nelly D1 source ZIP
+      - name: Open the NELLY-D1 source ZIP
         run: |
-          echo "e7633a2fc0311a6073e79a1feb728fab56b35e98d5c141c332e8902204c5d93e  Nelly-D1-AI-GitHub.zip" | sha256sum -c -
-          unzip -q Nelly-D1-AI-GitHub.zip -d "$RUNNER_TEMP/source"
+          echo "c8284c490874713032931eb137a7c82336569322d813a6369c9ead26c96e6527  NELLY-D1.zip" | sha256sum -c -
+          unzip -q NELLY-D1.zip -d "$RUNNER_TEMP/source"
       - name: Make room on the disposable GitHub VM
         if: inputs.build_iso
         uses: jlumbroso/free-disk-space@54081f138730dfa15788a46383842cd2f914a1be # v1.3.1
@@ -53,15 +53,15 @@ jobs:
           cd "$RUNNER_TEMP/source/Nelly-D1"
           bash build.sh --container
           mkdir "$GITHUB_WORKSPACE/dist"
-          mv build-*/Nelly-D1-amd64.iso* build-*/boot-report.txt "$GITHUB_WORKSPACE/dist/"
+          mv build-*/NELLY-D1-amd64.iso* build-*/boot-report.txt "$GITHUB_WORKSPACE/dist/"
           cd "$GITHUB_WORKSPACE/dist"
-          sha256sum -c Nelly-D1-amd64.iso.sha256
+          sha256sum -c NELLY-D1-amd64.iso.sha256
       - name: Save ISO and verification files
         if: inputs.build_iso
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: Nelly-D1-amd64
+          name: NELLY-D1-amd64
           path: dist/
           compression-level: 0
           if-no-files-found: error
-          retention-days: 1
+          retention-days: 3
